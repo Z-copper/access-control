@@ -1,0 +1,24 @@
+{
+  "name": "校园空间预约",
+  "appid": "wx223d9b7aa541ac5a",
+  "description": "校园空间预约与门禁管理系统学生端",
+  "versionName": "0.5.0",
+  "versionCode": "500",
+  "transformPx": false,
+  "app-plus": {
+    "usingComponents": true,
+    "nvueStyleCompiler": "uni-app",
+    "compilerVersion": 3
+  },
+  "quickapp": {},
+  "mp-weixin": {
+    "appid": "wx223d9b7aa541ac5a",
+    "setting": {
+      "urlCheck": false,
+      "es6": true,
+      "minified": true
+    },
+    "usingComponents": true
+  },
+  "vueVersion": "3"
+}

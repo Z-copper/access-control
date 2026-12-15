@@ -1,0 +1,20 @@
+{
+    "compileType":  "miniprogram",
+    "packOptions":  {
+                        "ignore":  [
+
+                                   ]
+                    },
+    "appid":  "wx223d9b7aa541ac5a",
+    "setting":  {
+                    "urlCheck":  false,
+                    "es6":  true,
+                    "postcss":  true,
+                    "minified":  true,
+                    "enhance":  true
+                },
+    "description":  "校园空间预约与门禁管理系统 学生端",
+    "libVersion":  "3.5.0",
+    "projectname":  "campus-space-miniapp",
+    "miniprogramRoot":  "./"
+}
