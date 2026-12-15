@@ -97,7 +97,7 @@ async function chooseRoom(room: RoomSummary) {
 
 function openBooking(room: RoomSummary) {
   if (room.roomType !== 'STUDY') {
-    ElMessage.info('活动室需提交团体申请并经管理员审核，申请功能在后续子阶段开放')
+    router.push({ path: '/group-applications', query: { roomId: room.id } })
     return
   }
   if (room.status !== 'OPEN') {

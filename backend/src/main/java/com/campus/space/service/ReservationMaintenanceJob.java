@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.campus.space.mapper.AccessReceiptInboxMapper;
 import com.campus.space.mapper.AccessRequestMapper;
 import com.campus.space.mapper.DoorLockMapper;
+import com.campus.space.mapper.GroupApplicationMapper;
 import com.campus.space.mapper.LockIncidentQueryMapper;
 import com.campus.space.mapper.ReservationMapper;
 import com.campus.space.mapper.ReservationReviewMapper;
@@ -13,6 +14,7 @@ import com.campus.space.mapper.SysUserMapper;
 import com.campus.space.mapper.ViolationRecordMapper;
 import com.campus.space.pojo.AccessRequest;
 import com.campus.space.pojo.DoorLock;
+import com.campus.space.pojo.GroupApplication;
 import com.campus.space.pojo.Reservation;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -43,6 +45,7 @@ public class ReservationMaintenanceJob {
     private final ViolationRecordMapper violationMapper;
     private final RoomMapper roomMapper;
     private final SysUserMapper userMapper;
+    private final GroupApplicationMapper groupApplicationMapper;
     private final TransactionTemplate transactionTemplate;
     private final boolean enabled;
 
@@ -54,6 +57,7 @@ public class ReservationMaintenanceJob {
                                      ReservationReviewMapper reviewMapper,
                                      ViolationRecordMapper violationMapper,
                                      RoomMapper roomMapper, SysUserMapper userMapper,
+                                     GroupApplicationMapper groupApplicationMapper,
                                      TransactionTemplate transactionTemplate,
                                      @Value("${campus.jobs.enabled:true}") boolean enabled) {
         this.reservationMapper = reservationMapper;
@@ -65,6 +69,7 @@ public class ReservationMaintenanceJob {
         this.violationMapper = violationMapper;
         this.roomMapper = roomMapper;
         this.userMapper = userMapper;
+        this.groupApplicationMapper = groupApplicationMapper;
         this.transactionTemplate = transactionTemplate;
         this.enabled = enabled;
     }
@@ -97,6 +102,8 @@ public class ReservationMaintenanceJob {
         for (Reservation reservation : dueNoShow) {
             transactionTemplate.executeWithoutResult(status -> handleNoShow(reservation.getId(), now));
         }
+        groupApplicationMapper.update(null, new UpdateWrapper<GroupApplication>()
+                .eq("status", "APPROVED").le("end_at", now).set("status", "COMPLETED"));
         List<Reservation> dueExpiry = reservationMapper.selectList(new QueryWrapper<Reservation>()
                 .select("id").eq("status", "IN_USE").le("occupancy_end_at", now)
                 .orderByAsc("id").last("LIMIT 100"));
