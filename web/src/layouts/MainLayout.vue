@@ -9,6 +9,7 @@ const route = useRoute()
 const router = useRouter()
 const activeMenu = computed(() => route.path)
 const isSystemAdmin = computed(() => hasRole('SYSTEM_ADMIN'))
+const isStudent = computed(() => hasRole('STUDENT'))
 const isAdmin = computed(() => hasRole('SYSTEM_ADMIN') || hasRole('ROOM_ADMIN'))
 const roleLabel = (role: string) => {
   const labels: Record<string, string> = {
@@ -41,6 +42,7 @@ async function handleLogout() {
         <el-menu-item index="/group-applications"><span>活动室申请</span></el-menu-item>
         <el-menu-item index="/violations"><span>违约记录</span></el-menu-item>
         <el-menu-item index="/notifications"><span>消息通知</span></el-menu-item>
+        <el-menu-item v-if="isStudent" index="/ai-assistant"><span>AI 助手</span></el-menu-item>
         <el-menu-item index="/home"><span>连接自检</span></el-menu-item>
         <el-menu-item v-if="isAdmin" index="/admin/rooms"><span>房间管理</span></el-menu-item>
         <el-menu-item v-if="isSystemAdmin" index="/admin/buildings"><span>楼栋管理</span></el-menu-item>

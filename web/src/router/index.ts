@@ -31,6 +31,7 @@ const router = createRouter({
         { path: 'violations', name: 'violations', component: () => import('@/views/ViolationsView.vue'), meta: { title: '违约记录' } },
         { path: 'notifications', name: 'notifications', component: () => import('@/views/NotificationsView.vue'), meta: { title: '消息通知' } },
         { path: 'admin/group-applications', name: 'admin-group-applications', component: () => import('@/views/AdminGroupApplicationsView.vue'), meta: { title: '申请审核', roles: ['ROOM_ADMIN', 'SYSTEM_ADMIN'] } },
+        { path: 'ai-assistant', name: 'ai-assistant', component: () => import('@/views/AiAssistantView.vue'), meta: { title: 'AI 助手', roles: ['STUDENT'] } },
         { path: 'admin/reservation-reviews', name: 'admin-reservation-reviews', component: () => import('@/views/AdminReviewsView.vue'), meta: { title: '预约复核', roles: ['ROOM_ADMIN', 'SYSTEM_ADMIN'] } },
         { path: 'home', name: 'home', component: () => import('@/views/HomeView.vue'), meta: { title: '连接自检' } },
         { path: 'admin/users', name: 'admin-users', component: () => import('@/views/UserManagementView.vue'), meta: { title: '用户管理', roles: ['SYSTEM_ADMIN'] } },

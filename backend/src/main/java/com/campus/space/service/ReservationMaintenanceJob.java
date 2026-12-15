@@ -3,6 +3,7 @@ package com.campus.space.service;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.campus.space.mapper.AccessReceiptInboxMapper;
+import com.campus.space.mapper.AiReservationDraftMapper;
 import com.campus.space.mapper.AccessRequestMapper;
 import com.campus.space.mapper.DoorLockMapper;
 import com.campus.space.mapper.GroupApplicationMapper;
@@ -13,6 +14,7 @@ import com.campus.space.mapper.RoomMapper;
 import com.campus.space.mapper.SysUserMapper;
 import com.campus.space.mapper.ViolationRecordMapper;
 import com.campus.space.pojo.AccessRequest;
+import com.campus.space.pojo.AiReservationDraft;
 import com.campus.space.pojo.DoorLock;
 import com.campus.space.pojo.GroupApplication;
 import com.campus.space.pojo.Reservation;
@@ -46,6 +48,7 @@ public class ReservationMaintenanceJob {
     private final RoomMapper roomMapper;
     private final SysUserMapper userMapper;
     private final GroupApplicationMapper groupApplicationMapper;
+    private final AiReservationDraftMapper aiDraftMapper;
     private final TransactionTemplate transactionTemplate;
     private final boolean enabled;
 
@@ -58,6 +61,7 @@ public class ReservationMaintenanceJob {
                                      ViolationRecordMapper violationMapper,
                                      RoomMapper roomMapper, SysUserMapper userMapper,
                                      GroupApplicationMapper groupApplicationMapper,
+                                     AiReservationDraftMapper aiDraftMapper,
                                      TransactionTemplate transactionTemplate,
                                      @Value("${campus.jobs.enabled:true}") boolean enabled) {
         this.reservationMapper = reservationMapper;
@@ -70,6 +74,7 @@ public class ReservationMaintenanceJob {
         this.roomMapper = roomMapper;
         this.userMapper = userMapper;
         this.groupApplicationMapper = groupApplicationMapper;
+        this.aiDraftMapper = aiDraftMapper;
         this.transactionTemplate = transactionTemplate;
         this.enabled = enabled;
     }
@@ -104,6 +109,8 @@ public class ReservationMaintenanceJob {
         }
         groupApplicationMapper.update(null, new UpdateWrapper<GroupApplication>()
                 .eq("status", "APPROVED").le("end_at", now).set("status", "COMPLETED"));
+        aiDraftMapper.update(null, new UpdateWrapper<AiReservationDraft>()
+                .eq("status", "PENDING").lt("expires_at", now).set("status", "EXPIRED"));
         List<Reservation> dueExpiry = reservationMapper.selectList(new QueryWrapper<Reservation>()
                 .select("id").eq("status", "IN_USE").le("occupancy_end_at", now)
                 .orderByAsc("id").last("LIMIT 100"));
