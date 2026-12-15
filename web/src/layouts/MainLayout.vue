@@ -38,10 +38,15 @@ async function handleLogout() {
         <el-menu-item index="/rooms"><span>房间与时段</span></el-menu-item>
         <el-menu-item index="/my-reservations"><span>我的预约</span></el-menu-item>
         <el-menu-item index="/unlock-records"><span>使用记录</span></el-menu-item>
+        <el-menu-item index="/group-applications"><span>活动室申请</span></el-menu-item>
+        <el-menu-item index="/violations"><span>违约记录</span></el-menu-item>
+        <el-menu-item index="/notifications"><span>消息通知</span></el-menu-item>
         <el-menu-item index="/home"><span>连接自检</span></el-menu-item>
         <el-menu-item v-if="isAdmin" index="/admin/rooms"><span>房间管理</span></el-menu-item>
         <el-menu-item v-if="isSystemAdmin" index="/admin/buildings"><span>楼栋管理</span></el-menu-item>
         <el-menu-item v-if="isAdmin" index="/admin/locks"><span>门锁管理</span></el-menu-item>
+        <el-menu-item v-if="isAdmin" index="/admin/group-applications"><span>申请审核</span></el-menu-item>
+        <el-menu-item v-if="isAdmin" index="/admin/reservation-reviews"><span>预约复核</span></el-menu-item>
         <el-menu-item v-if="isAdmin" index="/admin/room-rules"><span>开放规则与例外</span></el-menu-item>
         <el-menu-item v-if="isSystemAdmin" index="/admin/users"><span>用户管理</span></el-menu-item>
       </el-menu>

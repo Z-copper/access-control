@@ -14,6 +14,7 @@ import com.campus.space.dto.ReservationCreateDto;
 import com.campus.space.dto.ReservationQueryDto;
 import com.campus.space.mapper.AccessRequestMapper;
 import com.campus.space.mapper.BuildingMapper;
+import com.campus.space.mapper.GroupApplicationMapper;
 import com.campus.space.mapper.CampusOperatingPolicyMapper;
 import com.campus.space.mapper.DoorLockMapper;
 import com.campus.space.mapper.NoticeMessageMapper;
@@ -29,6 +30,7 @@ import com.campus.space.pojo.ApiIdempotency;
 import com.campus.space.pojo.Building;
 import com.campus.space.pojo.CampusOperatingPolicy;
 import com.campus.space.pojo.DoorLock;
+import com.campus.space.pojo.GroupApplication;
 import com.campus.space.pojo.Reservation;
 import com.campus.space.pojo.Room;
 import com.campus.space.pojo.RoomException;
@@ -87,6 +89,7 @@ public class ReservationServiceImpl implements ReservationService {
     private final IdempotencyService idempotencyService;
     private final AccessScopeService scope;
     private final AccessRequestMapper accessRequestMapper;
+    private final GroupApplicationMapper groupApplicationMapper;
     private final CampusProperties properties;
     private final ObjectMapper objectMapper;
 
@@ -98,6 +101,7 @@ public class ReservationServiceImpl implements ReservationService {
                                   NoticeMessageMapper noticeMessageMapper, PasswordDeriver passwordDeriver,
                                   IdempotencyService idempotencyService, AccessScopeService scope,
                                   AccessRequestMapper accessRequestMapper,
+                                  GroupApplicationMapper groupApplicationMapper,
                                   CampusProperties properties, ObjectMapper objectMapper) {
         this.reservationMapper = reservationMapper;
         this.roomMapper = roomMapper;
@@ -114,6 +118,7 @@ public class ReservationServiceImpl implements ReservationService {
         this.idempotencyService = idempotencyService;
         this.scope = scope;
         this.accessRequestMapper = accessRequestMapper;
+        this.groupApplicationMapper = groupApplicationMapper;
         this.properties = properties;
         this.objectMapper = objectMapper;
     }
@@ -312,6 +317,7 @@ public class ReservationServiceImpl implements ReservationService {
             throw new BusinessException(ErrorCode.CONFLICT, "预约状态已变化，请刷新后重试");
         }
         revokePendingRequests(reservationId, now);
+        syncGroupApplicationCancelled(reservation.getGroupApplicationId(), now, current.getUserId());
         idempotencyService.complete(current, "reservation.cancel", idempotencyKey,
                 "RESERVATION_CANCEL", String.valueOf(reservationId));
         return new CancelResultVo(reservationId, "CANCELLED", now);
@@ -351,6 +357,7 @@ public class ReservationServiceImpl implements ReservationService {
                 .set("cancellation_reason", "管理员取消：" + dto.getReason().trim())
                 .setSql("password_version = password_version + 1"));
         revokePendingRequests(reservationId, now);
+        syncGroupApplicationCancelled(reservation.getGroupApplicationId(), now, current.getUserId());
         idempotencyService.complete(current, "reservation.admin.cancel", idempotencyKey,
                 "RESERVATION_ADMIN_CANCEL", String.valueOf(reservationId));
         log.info("管理员取消预约: reservationId={}, operator={}", reservationId, current.getUserId());
@@ -467,6 +474,17 @@ public class ReservationServiceImpl implements ReservationService {
         long remainder = minutes % slotMinutes;
         long ceil = remainder == 0 ? minutes : minutes + (slotMinutes - remainder);
         return dayStart.plusMinutes(ceil);
+    }
+
+    private void syncGroupApplicationCancelled(Long groupApplicationId, LocalDateTime now, Long actorId) {
+        if (groupApplicationId == null) {
+            return;
+        }
+        groupApplicationMapper.update(null, new UpdateWrapper<GroupApplication>()
+                .eq("id", groupApplicationId).eq("status", "APPROVED")
+                .set("status", "CANCELLED")
+                .set("cancelled_at", now)
+                .set("cancelled_by", actorId));
     }
 
     private void revokePendingRequests(Long reservationId, LocalDateTime now) {
