@@ -44,4 +44,15 @@ public interface ReservationMapper extends BaseMapper<Reservation> {
                          @Param("roomTypeId") Long roomTypeId,
                          @Param("dayStart") LocalDateTime dayStart,
                          @Param("dayEnd") LocalDateTime dayEnd);
+
+    @Select("SELECT * FROM reservation WHERE id = #{id} FOR UPDATE")
+    Reservation selectByIdForUpdate(@Param("id") Long id);
+
+    /** 前序预约是否仍占用房间（当前时刻占用未释放且开始时间更早）。 */
+    @Select("SELECT COUNT(1) FROM reservation WHERE room_id = #{roomId} AND id <> #{excludeId} "
+            + "AND status IN ('PENDING','IN_USE','COMPLETED','REVIEW') "
+            + "AND occupancy_end_at > #{now} AND start_at < #{candidateStart}")
+    long countPreviousOccupied(@Param("roomId") Long roomId, @Param("excludeId") Long excludeId,
+                               @Param("candidateStart") LocalDateTime candidateStart,
+                               @Param("now") LocalDateTime now);
 }

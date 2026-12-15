@@ -12,6 +12,7 @@ import com.campus.space.dto.PasswordResetDto;
 import com.campus.space.dto.ReservationCancelDto;
 import com.campus.space.dto.ReservationCreateDto;
 import com.campus.space.dto.ReservationQueryDto;
+import com.campus.space.mapper.AccessRequestMapper;
 import com.campus.space.mapper.BuildingMapper;
 import com.campus.space.mapper.CampusOperatingPolicyMapper;
 import com.campus.space.mapper.DoorLockMapper;
@@ -23,6 +24,7 @@ import com.campus.space.mapper.RoomMapper;
 import com.campus.space.mapper.RoomOpenRuleMapper;
 import com.campus.space.mapper.RoomTypeMapper;
 import com.campus.space.mapper.SysUserMapper;
+import com.campus.space.pojo.AccessRequest;
 import com.campus.space.pojo.ApiIdempotency;
 import com.campus.space.pojo.Building;
 import com.campus.space.pojo.CampusOperatingPolicy;
@@ -40,6 +42,7 @@ import com.campus.space.service.IdempotencyService;
 import com.campus.space.service.PasswordDeriver;
 import com.campus.space.service.ReservationService;
 import com.campus.space.vo.CancelResultVo;
+import com.campus.space.vo.FinishResultVo;
 import com.campus.space.vo.PasswordResetResultVo;
 import com.campus.space.vo.PasswordVo;
 import com.campus.space.vo.ReservationVo;
@@ -83,6 +86,7 @@ public class ReservationServiceImpl implements ReservationService {
     private final PasswordDeriver passwordDeriver;
     private final IdempotencyService idempotencyService;
     private final AccessScopeService scope;
+    private final AccessRequestMapper accessRequestMapper;
     private final CampusProperties properties;
     private final ObjectMapper objectMapper;
 
@@ -93,6 +97,7 @@ public class ReservationServiceImpl implements ReservationService {
                                   SysUserMapper userMapper, PasswordResetRecordMapper passwordResetRecordMapper,
                                   NoticeMessageMapper noticeMessageMapper, PasswordDeriver passwordDeriver,
                                   IdempotencyService idempotencyService, AccessScopeService scope,
+                                  AccessRequestMapper accessRequestMapper,
                                   CampusProperties properties, ObjectMapper objectMapper) {
         this.reservationMapper = reservationMapper;
         this.roomMapper = roomMapper;
@@ -108,6 +113,7 @@ public class ReservationServiceImpl implements ReservationService {
         this.passwordDeriver = passwordDeriver;
         this.idempotencyService = idempotencyService;
         this.scope = scope;
+        this.accessRequestMapper = accessRequestMapper;
         this.properties = properties;
         this.objectMapper = objectMapper;
     }
@@ -305,6 +311,7 @@ public class ReservationServiceImpl implements ReservationService {
         if (updated == 0) {
             throw new BusinessException(ErrorCode.CONFLICT, "预约状态已变化，请刷新后重试");
         }
+        revokePendingRequests(reservationId, now);
         idempotencyService.complete(current, "reservation.cancel", idempotencyKey,
                 "RESERVATION_CANCEL", String.valueOf(reservationId));
         return new CancelResultVo(reservationId, "CANCELLED", now);
@@ -343,6 +350,7 @@ public class ReservationServiceImpl implements ReservationService {
                 .set("cancelled_by", current.getUserId())
                 .set("cancellation_reason", "管理员取消：" + dto.getReason().trim())
                 .setSql("password_version = password_version + 1"));
+        revokePendingRequests(reservationId, now);
         idempotencyService.complete(current, "reservation.admin.cancel", idempotencyKey,
                 "RESERVATION_ADMIN_CANCEL", String.valueOf(reservationId));
         log.info("管理员取消预约: reservationId={}, operator={}", reservationId, current.getUserId());
@@ -403,6 +411,69 @@ public class ReservationServiceImpl implements ReservationService {
         log.info("重置预约密码: reservationId={}, operator={}, newVersion={}",
                 reservationId, current.getUserId(), newVersion);
         return new PasswordResetResultVo(reservationId, newVersion, LocalDateTime.now());
+    }
+
+    // ------------------------------------------------------------ 提前结束
+
+    @Override
+    @Transactional
+    public FinishResultVo finish(Long reservationId) {
+        LoginUser current = CurrentUser.get();
+        Reservation owned = requireOwned(reservationId, current);
+        Room room = roomMapper.selectByIdForUpdate(owned.getRoomId());
+        if (room == null) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "预约的房间不存在");
+        }
+        userMapper.selectByIdForUpdate(owned.getUserId());
+        Reservation reservation = reservationMapper.selectByIdForUpdate(reservationId);
+        if (reservation == null || !reservation.getUserId().equals(current.getUserId())) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "预约不存在");
+        }
+        if ("COMPLETED".equals(reservation.getStatus())) {
+            return new FinishResultVo(reservation.getId(), reservation.getStatus(),
+                    reservation.getActualEndAt(), reservation.getOccupancyEndAt());
+        }
+        if (!"IN_USE".equals(reservation.getStatus())) {
+            throw new BusinessException(ErrorCode.CONFLICT, "仅使用中的预约可提前结束");
+        }
+        LocalDateTime now = LocalDateTime.now();
+        int slotMinutes = reservation.getSlotMinutes() == null ? 30 : reservation.getSlotMinutes();
+        LocalDateTime actualEnd = now.isBefore(reservation.getOccupancyEndAt())
+                ? now : reservation.getOccupancyEndAt();
+        LocalDateTime boundary = ceilToSlot(now, slotMinutes);
+        if (boundary.isBefore(reservation.getStartAt())) {
+            boundary = reservation.getStartAt();
+        }
+        if (boundary.isAfter(reservation.getOccupancyEndAt())) {
+            boundary = reservation.getOccupancyEndAt();
+        }
+        reservationMapper.update(null, new UpdateWrapper<Reservation>()
+                .eq("id", reservationId).eq("status", "IN_USE")
+                .set("status", "COMPLETED")
+                .set("actual_end_at", actualEnd)
+                .set("occupancy_end_at", boundary));
+        revokePendingRequests(reservationId, now);
+        log.info("提前结束: reservationId={}, actualEndAt={}, occupancyEndAt={}",
+                reservationId, actualEnd, boundary);
+        return new FinishResultVo(reservationId, "COMPLETED", actualEnd, boundary);
+    }
+
+    private LocalDateTime ceilToSlot(LocalDateTime time, int slotMinutes) {
+        LocalDateTime dayStart = time.toLocalDate().atStartOfDay();
+        long minutes = Duration.between(dayStart, time).toMinutes();
+        if (time.getSecond() != 0 || time.getNano() != 0) {
+            minutes += 1;
+        }
+        long remainder = minutes % slotMinutes;
+        long ceil = remainder == 0 ? minutes : minutes + (slotMinutes - remainder);
+        return dayStart.plusMinutes(ceil);
+    }
+
+    private void revokePendingRequests(Long reservationId, LocalDateTime now) {
+        accessRequestMapper.update(null, new UpdateWrapper<AccessRequest>()
+                .eq("reservation_id", reservationId).eq("status", "PENDING")
+                .set("status", "REVOKED")
+                .set("completed_at", now));
     }
 
     // ------------------------------------------------------------ 重放与工具
