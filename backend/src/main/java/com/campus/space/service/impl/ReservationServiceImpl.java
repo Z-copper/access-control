@@ -59,6 +59,7 @@ import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -151,7 +152,7 @@ public class ReservationServiceImpl implements ReservationService {
         }
         int slotMinutes = type.getSlotMinutes() == null ? 30 : type.getSlotMinutes();
         int maxDuration = type.getMaxDurationMinutes() == null ? 240 : type.getMaxDurationMinutes();
-        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime now = LocalDateTime.now().truncatedTo(ChronoUnit.MILLIS);
         if (start.isBefore(now)) {
             throw new BusinessException(ErrorCode.VALIDATION_ERROR, "开始时间不得早于当前时间");
         }
@@ -300,7 +301,7 @@ public class ReservationServiceImpl implements ReservationService {
         if (!"PENDING".equals(reservation.getStatus())) {
             throw new BusinessException(ErrorCode.CONFLICT, "当前状态的预约不可取消");
         }
-        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime now = LocalDateTime.now().truncatedTo(ChronoUnit.MILLIS);
         if (now.isAfter(reservation.getCancelDeadlineAt())) {
             throw new BusinessException(ErrorCode.DEADLINE_PASSED, "已超过取消截止时间，请联系房间管理员处理");
         }
@@ -348,7 +349,7 @@ public class ReservationServiceImpl implements ReservationService {
         if (!"PENDING".equals(reservation.getStatus())) {
             throw new BusinessException(ErrorCode.CONFLICT, "当前状态的预约不可由管理员取消");
         }
-        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime now = LocalDateTime.now().truncatedTo(ChronoUnit.MILLIS);
         reservationMapper.update(null, new UpdateWrapper<Reservation>()
                 .eq("id", reservationId).eq("status", "PENDING")
                 .set("status", "CANCELLED")
@@ -373,7 +374,7 @@ public class ReservationServiceImpl implements ReservationService {
         if (!"PENDING".equals(reservation.getStatus()) && !"IN_USE".equals(reservation.getStatus())) {
             throw new BusinessException(ErrorCode.CONFLICT, "预约当前状态不可查看密码");
         }
-        if (!LocalDateTime.now().isBefore(reservation.getOccupancyEndAt())) {
+        if (!LocalDateTime.now().truncatedTo(ChronoUnit.MILLIS).isBefore(reservation.getOccupancyEndAt())) {
             throw new BusinessException(ErrorCode.CONFLICT, "预约已结束，密码已失效");
         }
         String password = passwordDeriver.derive(reservation.getId(), reservation.getPasswordVersion());
@@ -400,7 +401,7 @@ public class ReservationServiceImpl implements ReservationService {
         if (!"PENDING".equals(reservation.getStatus()) && !"IN_USE".equals(reservation.getStatus())) {
             throw new BusinessException(ErrorCode.CONFLICT, "当前状态的预约不可重置密码");
         }
-        if (!LocalDateTime.now().isBefore(reservation.getOccupancyEndAt())) {
+        if (!LocalDateTime.now().truncatedTo(ChronoUnit.MILLIS).isBefore(reservation.getOccupancyEndAt())) {
             throw new BusinessException(ErrorCode.CONFLICT, "预约已结束，无需重置密码");
         }
         int oldVersion = reservation.getPasswordVersion() == null ? 0 : reservation.getPasswordVersion();
@@ -417,7 +418,7 @@ public class ReservationServiceImpl implements ReservationService {
                 "PASSWORD_RESET", String.valueOf(reservationId));
         log.info("重置预约密码: reservationId={}, operator={}, newVersion={}",
                 reservationId, current.getUserId(), newVersion);
-        return new PasswordResetResultVo(reservationId, newVersion, LocalDateTime.now());
+        return new PasswordResetResultVo(reservationId, newVersion, LocalDateTime.now().truncatedTo(ChronoUnit.MILLIS));
     }
 
     // ------------------------------------------------------------ 提前结束
@@ -443,7 +444,7 @@ public class ReservationServiceImpl implements ReservationService {
         if (!"IN_USE".equals(reservation.getStatus())) {
             throw new BusinessException(ErrorCode.CONFLICT, "仅使用中的预约可提前结束");
         }
-        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime now = LocalDateTime.now().truncatedTo(ChronoUnit.MILLIS);
         int slotMinutes = reservation.getSlotMinutes() == null ? 30 : reservation.getSlotMinutes();
         LocalDateTime actualEnd = now.isBefore(reservation.getOccupancyEndAt())
                 ? now : reservation.getOccupancyEndAt();
@@ -529,7 +530,7 @@ public class ReservationServiceImpl implements ReservationService {
         if (reservation == null) {
             throw new BusinessException(ErrorCode.CONFLICT, "幂等记录对应的预约不存在");
         }
-        return new PasswordResetResultVo(reservationId, reservation.getPasswordVersion(), LocalDateTime.now());
+        return new PasswordResetResultVo(reservationId, reservation.getPasswordVersion(), LocalDateTime.now().truncatedTo(ChronoUnit.MILLIS));
     }
 
     private Reservation requireOwned(Long reservationId, LoginUser current) {
@@ -545,7 +546,7 @@ public class ReservationServiceImpl implements ReservationService {
     }
 
     private String nextReservationCode() {
-        String timestamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMddHHmmssSSS"));
+        String timestamp = LocalDateTime.now().truncatedTo(ChronoUnit.MILLIS).format(DateTimeFormatter.ofPattern("yyyyMMddHHmmssSSS"));
         String suffix = UUID.randomUUID().toString().replace("-", "").substring(0, 6).toUpperCase();
         return "RES" + timestamp + suffix;
     }

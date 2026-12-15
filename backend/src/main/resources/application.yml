@@ -70,6 +70,7 @@ campus:
   wechat:
     app-id: ${WECHAT_APP_ID:wx223d9b7aa541ac5a}
     app-secret: ${WECHAT_APP_SECRET:}
+    api-base: ${WECHAT_API_BASE:https://api.weixin.qq.com}
 
 springdoc:
   api-docs:

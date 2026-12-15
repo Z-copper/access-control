@@ -20,6 +20,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -75,7 +76,7 @@ public class NotificationServiceImpl implements NotificationService {
             throw new BusinessException(ErrorCode.NOT_FOUND, "通知不存在");
         }
         if (notice.getReadAt() == null) {
-            LocalDateTime now = LocalDateTime.now();
+            LocalDateTime now = LocalDateTime.now().truncatedTo(ChronoUnit.MILLIS);
             noticeMapper.update(null, new UpdateWrapper<NoticeMessage>()
                     .eq("id", notificationId).eq("recipient_id", current.getUserId()).isNull("read_at")
                     .set("read_at", now));

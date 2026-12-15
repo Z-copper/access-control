@@ -126,6 +126,15 @@ public class CampusProperties {
     public static class Wechat {
         private String appId = "";
         private String appSecret = "";
+        private String apiBase = "https://api.weixin.qq.com";
+
+        public String getApiBase() {
+            return apiBase;
+        }
+
+        public void setApiBase(String apiBase) {
+            this.apiBase = apiBase;
+        }
 
         public String getAppId() {
             return appId;
