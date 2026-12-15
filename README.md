@@ -44,3 +44,19 @@ python ..\第五阶段成果\03_连接自检.py
   因此**不要使用 `mvn clean`**（会因删除联接失败），用 `mvn -B package`。
 - 重新安装前端依赖需在 C 盘暂存目录安装后再建联接，见第五阶段连接测试记录第四节。
 - 开发库数据目录在 `%LOCALAPPDATA%\campus-space\mysql-data`（mysqld 不支持含中文的数据目录）。
+
+## 版本控制与双仓库
+
+- 主分支：main；开发子阶段分支：stage-01-auth、stage-02-resources、stage-03-reservations、stage-04-access、stage-05-groups、stage-06-miniapp、stage-07-ai
+- 远程：origin = Gitee（https://gitee.com/Z_Cu/cu.git），github = GitHub（https://github.com/Z-copper/access-control.git）
+
+`powershell
+# 推送当前分支到两个仓库（先推 Gitee 再推 GitHub，并核对两端提交一致）
+git push origin HEAD
+git push github HEAD
+git ls-remote --heads origin
+git ls-remote --heads github
+`
+
+- 每个子阶段：从同步后的 main 创建阶段分支 → 模块完成后自检、提交、两端推送 → 阶段结束后合并 main 并逐端核对。
+- 本仓库不提交任何密钥、令牌、.env.local、pplication-local.yml 与构建产物（见 .gitignore）。
