@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { listRooms, getSchedule, type RoomSummary, type Schedule, type SlotItem } from '@/api/space'
+import { createReservation, newIdempotencyKey } from '@/api/reservation'
 import { ApiError } from '@/api/http'
 
 const REASON_LABEL: Record<string, string> = {
@@ -15,7 +17,15 @@ const REASON_LABEL: Record<string, string> = {
 }
 const TYPE_LABEL: Record<string, string> = { STUDY: '自习间', ACTIVITY: '活动室' }
 const STATUS_LABEL: Record<string, string> = { OPEN: '开放', CLOSED: '关闭', MAINTENANCE: '维护' }
+const TIME_OPTIONS: string[] = (() => {
+  const list: string[] = []
+  for (let minutes = 6 * 60; minutes <= 22 * 60; minutes += 30) {
+    list.push(`${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`)
+  }
+  return list
+})()
 
+const router = useRouter()
 const loading = ref(false)
 const rooms = ref<RoomSummary[]>([])
 const keyword = ref('')
@@ -25,11 +35,22 @@ const date = ref(todayString())
 const schedule = ref<Schedule | null>(null)
 const scheduleLoading = ref(false)
 
-function todayString(): string {
+const bookingVisible = ref(false)
+const bookingLoading = ref(false)
+const bookingRoom = ref<RoomSummary | null>(null)
+const bookingDate = ref(tomorrowString())
+const bookingStart = ref('08:00')
+const bookingEnd = ref('09:00')
+const bookingKey = ref('')
+
+function formatDate(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+function todayString(): string { return formatDate(new Date()) }
+function tomorrowString(): string {
   const d = new Date()
-  const m = String(d.getMonth() + 1).padStart(2, '0')
-  const day = String(d.getDate()).padStart(2, '0')
-  return `${d.getFullYear()}-${m}-${day}`
+  d.setDate(d.getDate() + 1)
+  return formatDate(d)
 }
 
 const filteredRooms = computed(() => {
@@ -74,6 +95,46 @@ async function chooseRoom(room: RoomSummary) {
   await loadSchedule()
 }
 
+function openBooking(room: RoomSummary) {
+  if (room.roomType !== 'STUDY') {
+    ElMessage.info('活动室需提交团体申请并经管理员审核，申请功能在后续子阶段开放')
+    return
+  }
+  if (room.status !== 'OPEN') {
+    ElMessage.warning('该房间当前不可预约')
+    return
+  }
+  bookingRoom.value = room
+  bookingDate.value = tomorrowString()
+  bookingStart.value = '08:00'
+  bookingEnd.value = '09:00'
+  bookingKey.value = newIdempotencyKey()
+  bookingVisible.value = true
+}
+
+async function submitBooking() {
+  if (!bookingRoom.value) return
+  if (bookingEnd.value <= bookingStart.value) {
+    ElMessage.warning('结束时间必须晚于开始时间')
+    return
+  }
+  bookingLoading.value = true
+  try {
+    await createReservation({
+      roomId: Number(bookingRoom.value.id),
+      startAt: `${bookingDate.value}T${bookingStart.value}:00+08:00`,
+      endAt: `${bookingDate.value}T${bookingEnd.value}:00+08:00`
+    }, bookingKey.value)
+    ElMessage.success('预约成功，可在“我的预约”查看密码')
+    bookingVisible.value = false
+    await router.push('/my-reservations')
+  } catch (error) {
+    ElMessage.error(errorText(error))
+  } finally {
+    bookingLoading.value = false
+  }
+}
+
 function slotText(slot: SlotItem): string {
   return `${slot.startAt.slice(11, 16)}-${slot.endAt.slice(11, 16)}`
 }
@@ -111,9 +172,10 @@ onMounted(loadRooms)
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="110" fixed="right">
+        <el-table-column label="操作" width="170" fixed="right">
           <template #default="{ row }">
             <el-button link type="primary" @click="chooseRoom(row)">查看时段</el-button>
+            <el-button link type="primary" @click="openBooking(row)">预约</el-button>
           </template>
         </el-table-column>
       </el-table>
@@ -144,6 +206,31 @@ onMounted(loadRooms)
       </div>
     </el-card>
     <el-empty v-else description="选择一个房间查看当日时段" />
+
+    <el-dialog v-model="bookingVisible" :title="`预约：${bookingRoom?.buildingName ?? ''} · ${bookingRoom?.roomName ?? ''}`" width="460px">
+      <el-form label-width="90px">
+        <el-form-item label="日期" required>
+          <el-date-picker v-model="bookingDate" type="date" value-format="YYYY-MM-DD" :clearable="false"
+            placeholder="选择日期" style="width: 100%" />
+        </el-form-item>
+        <el-form-item label="开始时间" required>
+          <el-select v-model="bookingStart" style="width: 100%">
+            <el-option v-for="t in TIME_OPTIONS" :key="t" :label="t" :value="t" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="结束时间" required>
+          <el-select v-model="bookingEnd" style="width: 100%">
+            <el-option v-for="t in TIME_OPTIONS" :key="t" :label="t" :value="t" />
+          </el-select>
+        </el-form-item>
+        <el-alert type="info" :closable="false"
+          title="自习间可预约今天和明天，粒度 30 分钟、单次最长 4 小时、每日最多 3 次；开始时间不得早于当前时间。" />
+      </el-form>
+      <template #footer>
+        <el-button @click="bookingVisible = false">取消</el-button>
+        <el-button type="primary" :loading="bookingLoading" @click="submitBooking">确认预约</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 

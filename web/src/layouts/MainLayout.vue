@@ -35,27 +35,14 @@ async function handleLogout() {
     <el-aside width="220px" class="layout-aside">
       <div class="brand">校园空间预约</div>
       <el-menu :default-active="activeMenu" router class="layout-menu">
-        <el-menu-item index="/rooms">
-          <span>房间与时段</span>
-        </el-menu-item>
-        <el-menu-item index="/home">
-          <span>连接自检</span>
-        </el-menu-item>
-        <el-menu-item v-if="isAdmin" index="/admin/rooms">
-          <span>房间管理</span>
-        </el-menu-item>
-        <el-menu-item v-if="isSystemAdmin" index="/admin/buildings">
-          <span>楼栋管理</span>
-        </el-menu-item>
-        <el-menu-item v-if="isAdmin" index="/admin/locks">
-          <span>门锁管理</span>
-        </el-menu-item>
-        <el-menu-item v-if="isAdmin" index="/admin/room-rules">
-          <span>开放规则与例外</span>
-        </el-menu-item>
-        <el-menu-item v-if="isSystemAdmin" index="/admin/users">
-          <span>用户管理</span>
-        </el-menu-item>
+        <el-menu-item index="/rooms"><span>房间与时段</span></el-menu-item>
+        <el-menu-item index="/my-reservations"><span>我的预约</span></el-menu-item>
+        <el-menu-item index="/home"><span>连接自检</span></el-menu-item>
+        <el-menu-item v-if="isAdmin" index="/admin/rooms"><span>房间管理</span></el-menu-item>
+        <el-menu-item v-if="isSystemAdmin" index="/admin/buildings"><span>楼栋管理</span></el-menu-item>
+        <el-menu-item v-if="isAdmin" index="/admin/locks"><span>门锁管理</span></el-menu-item>
+        <el-menu-item v-if="isAdmin" index="/admin/room-rules"><span>开放规则与例外</span></el-menu-item>
+        <el-menu-item v-if="isSystemAdmin" index="/admin/users"><span>用户管理</span></el-menu-item>
       </el-menu>
     </el-aside>
     <el-container>
@@ -79,53 +66,15 @@ async function handleLogout() {
 </template>
 
 <style scoped>
-.layout {
-  min-height: 100vh;
-}
-.layout-aside {
-  background: #ffffff;
-  border-right: 1px solid #e4e7ed;
-}
-.brand {
-  height: 56px;
-  line-height: 56px;
-  text-align: center;
-  font-size: 16px;
-  font-weight: 600;
-  color: #303133;
-  border-bottom: 1px solid #e4e7ed;
-}
-.layout-menu {
-  border-right: none;
-}
-.layout-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  background: #ffffff;
-  border-bottom: 1px solid #e4e7ed;
-}
-.header-title {
-  font-size: 16px;
-  font-weight: 600;
-  color: #303133;
-}
-.header-user {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.user-name {
-  font-size: 14px;
-  color: #606266;
-}
-.role-tag {
-  margin-left: 2px;
-}
-.layout-main {
-  background: #f5f7fa;
-}
-.block {
-  margin-bottom: 16px;
-}
+.layout { min-height: 100vh; }
+.layout-aside { background: #ffffff; border-right: 1px solid #e4e7ed; }
+.brand { height: 56px; line-height: 56px; text-align: center; font-size: 16px; font-weight: 600; color: #303133; border-bottom: 1px solid #e4e7ed; }
+.layout-menu { border-right: none; }
+.layout-header { display: flex; align-items: center; justify-content: space-between; background: #ffffff; border-bottom: 1px solid #e4e7ed; }
+.header-title { font-size: 16px; font-weight: 600; color: #303133; }
+.header-user { display: flex; align-items: center; gap: 8px; }
+.user-name { font-size: 14px; color: #606266; }
+.role-tag { margin-left: 2px; }
+.layout-main { background: #f5f7fa; }
+.block { margin-bottom: 16px; }
 </style>
