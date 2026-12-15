@@ -9,6 +9,7 @@ const route = useRoute()
 const router = useRouter()
 const activeMenu = computed(() => route.path)
 const isSystemAdmin = computed(() => hasRole('SYSTEM_ADMIN'))
+const isAdmin = computed(() => hasRole('SYSTEM_ADMIN') || hasRole('ROOM_ADMIN'))
 const roleLabel = (role: string) => {
   const labels: Record<string, string> = {
     STUDENT: '学生',
@@ -34,8 +35,23 @@ async function handleLogout() {
     <el-aside width="220px" class="layout-aside">
       <div class="brand">校园空间预约</div>
       <el-menu :default-active="activeMenu" router class="layout-menu">
+        <el-menu-item index="/rooms">
+          <span>房间与时段</span>
+        </el-menu-item>
         <el-menu-item index="/home">
           <span>连接自检</span>
+        </el-menu-item>
+        <el-menu-item v-if="isAdmin" index="/admin/rooms">
+          <span>房间管理</span>
+        </el-menu-item>
+        <el-menu-item v-if="isSystemAdmin" index="/admin/buildings">
+          <span>楼栋管理</span>
+        </el-menu-item>
+        <el-menu-item v-if="isAdmin" index="/admin/locks">
+          <span>门锁管理</span>
+        </el-menu-item>
+        <el-menu-item v-if="isAdmin" index="/admin/room-rules">
+          <span>开放规则与例外</span>
         </el-menu-item>
         <el-menu-item v-if="isSystemAdmin" index="/admin/users">
           <span>用户管理</span>

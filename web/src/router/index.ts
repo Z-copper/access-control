@@ -22,8 +22,14 @@ const router = createRouter({
     {
       path: '/',
       component: () => import('@/layouts/MainLayout.vue'),
-      redirect: '/home',
+      redirect: '/rooms',
       children: [
+        {
+          path: 'rooms',
+          name: 'rooms',
+          component: () => import('@/views/RoomBrowseView.vue'),
+          meta: { title: '房间与时段' }
+        },
         {
           path: 'home',
           name: 'home',
@@ -35,6 +41,30 @@ const router = createRouter({
           name: 'admin-users',
           component: () => import('@/views/UserManagementView.vue'),
           meta: { title: '用户管理', roles: ['SYSTEM_ADMIN'] }
+        },
+        {
+          path: 'admin/buildings',
+          name: 'admin-buildings',
+          component: () => import('@/views/BuildingsView.vue'),
+          meta: { title: '楼栋管理', roles: ['SYSTEM_ADMIN'] }
+        },
+        {
+          path: 'admin/rooms',
+          name: 'admin-rooms',
+          component: () => import('@/views/RoomsAdminView.vue'),
+          meta: { title: '房间管理', roles: ['ROOM_ADMIN', 'SYSTEM_ADMIN'] }
+        },
+        {
+          path: 'admin/locks',
+          name: 'admin-locks',
+          component: () => import('@/views/LocksAdminView.vue'),
+          meta: { title: '门锁管理', roles: ['ROOM_ADMIN', 'SYSTEM_ADMIN'] }
+        },
+        {
+          path: 'admin/room-rules',
+          name: 'admin-room-rules',
+          component: () => import('@/views/RoomRulesView.vue'),
+          meta: { title: '开放规则与例外', roles: ['ROOM_ADMIN', 'SYSTEM_ADMIN'] }
         }
       ]
     },
@@ -56,7 +86,7 @@ const router = createRouter({
 router.beforeEach(async (to) => {
   if (to.meta.public) {
     if (to.name === 'login' && session.token) {
-      return '/home'
+      return '/rooms'
     }
     return true
   }
