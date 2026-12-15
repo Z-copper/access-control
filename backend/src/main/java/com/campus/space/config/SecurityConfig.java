@@ -43,7 +43,8 @@ public class SecurityConfig {
                 })
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/api/health/**", "/api/system/**", "/api/auth/login").permitAll()
+                        .requestMatchers("/api/health/**", "/api/system/**", "/api/auth/login",
+                                "/api/auth/wx-login", "/api/auth/wx-bind").permitAll()
                         .requestMatchers("/api/device/**").permitAll()
                         .requestMatchers("/actuator/health/**", "/v3/api-docs/**", "/swagger-ui/**",
                                 "/swagger-ui.html", "/error").permitAll()

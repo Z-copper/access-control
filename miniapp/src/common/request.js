@@ -2,11 +2,13 @@ import { API_BASE_URL, REQUEST_TIMEOUT } from './config'
 
 /**
  * 统一请求封装：与 Web 端一致的 Result 结构（code=1 成功）。
- * 失败时抛出带 msg/errorCode/traceId 的错误，页面只处理一种异常。
+ * 失败时抛出带 message/errorCode/traceId 的错误，页面只处理一种异常。
+ * 401 时清理本地登录态并回到登录页（登录/绑定接口本身除外）。
  */
 export function request(options) {
   return new Promise((resolve, reject) => {
     const token = uni.getStorageSync('token')
+    const isAuthCall = (options.url || '').startsWith('/auth/')
     uni.request({
       url: API_BASE_URL + options.url,
       method: options.method || 'GET',
@@ -14,7 +16,7 @@ export function request(options) {
       timeout: REQUEST_TIMEOUT,
       header: {
         'Content-Type': 'application/json',
-        ...(token ? { Authorization: 'Bearer ' + token } : {}),
+        ...(token && !isAuthCall ? { Authorization: 'Bearer ' + token } : {}),
         ...(options.header || {})
       },
       success: (response) => {
@@ -22,6 +24,11 @@ export function request(options) {
         if (body.code === 1) {
           resolve(body.data)
           return
+        }
+        if (response.statusCode === 401 && !isAuthCall) {
+          uni.removeStorageSync('token')
+          uni.removeStorageSync('user')
+          uni.reLaunch({ url: '/pages/login/login' })
         }
         reject({
           message: body.msg || '请求失败',
