@@ -26,6 +26,7 @@ const router = createRouter({
       children: [
         { path: 'rooms', name: 'rooms', component: () => import('@/views/RoomBrowseView.vue'), meta: { title: '房间与时段' } },
         { path: 'my-reservations', name: 'my-reservations', component: () => import('@/views/MyReservationsView.vue'), meta: { title: '我的预约' } },
+        { path: 'unlock-records', name: 'unlock-records', component: () => import('@/views/UnlockRecordsView.vue'), meta: { title: '使用记录' } },
         { path: 'home', name: 'home', component: () => import('@/views/HomeView.vue'), meta: { title: '连接自检' } },
         { path: 'admin/users', name: 'admin-users', component: () => import('@/views/UserManagementView.vue'), meta: { title: '用户管理', roles: ['SYSTEM_ADMIN'] } },
         { path: 'admin/buildings', name: 'admin-buildings', component: () => import('@/views/BuildingsView.vue'), meta: { title: '楼栋管理', roles: ['SYSTEM_ADMIN'] } },

@@ -37,6 +37,7 @@ async function handleLogout() {
       <el-menu :default-active="activeMenu" router class="layout-menu">
         <el-menu-item index="/rooms"><span>房间与时段</span></el-menu-item>
         <el-menu-item index="/my-reservations"><span>我的预约</span></el-menu-item>
+        <el-menu-item index="/unlock-records"><span>使用记录</span></el-menu-item>
         <el-menu-item index="/home"><span>连接自检</span></el-menu-item>
         <el-menu-item v-if="isAdmin" index="/admin/rooms"><span>房间管理</span></el-menu-item>
         <el-menu-item v-if="isSystemAdmin" index="/admin/buildings"><span>楼栋管理</span></el-menu-item>

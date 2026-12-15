@@ -5,6 +5,7 @@ import {
   listReservations,
   cancelReservation,
   getReservationPassword,
+  finishReservation,
   newIdempotencyKey,
   type ReservationVo
 } from '@/api/reservation'
@@ -89,6 +90,23 @@ async function cancel(row: ReservationVo) {
   }
 }
 
+async function finish(row: ReservationVo) {
+  try {
+    await ElMessageBox.confirm(
+      `确定提前结束「${row.roomName ?? ''}」的使用吗？结束后密码立即失效，释放边界按 30 分钟向上取整记录。`,
+      '提前结束', { type: 'warning', confirmButtonText: '确认结束', cancelButtonText: '返回' })
+  } catch {
+    return
+  }
+  try {
+    await finishReservation(row.id)
+    ElMessage.success('已结束使用')
+    await load()
+  } catch (error) {
+    ElMessage.error(errorText(error))
+  }
+}
+
 onMounted(load)
 </script>
 
@@ -118,10 +136,11 @@ onMounted(load)
         <el-table-column label="取消截止" min-width="160">
           <template #default="{ row }">{{ row.cancelDeadlineAt.slice(0, 16).replace('T', ' ') }}</template>
         </el-table-column>
-        <el-table-column label="操作" width="180" fixed="right">
+        <el-table-column label="操作" width="230" fixed="right">
           <template #default="{ row }">
             <el-button link type="primary" v-if="row.status === 'PENDING' || row.status === 'IN_USE'"
               @click="openPassword(row)">查看密码</el-button>
+            <el-button link type="warning" v-if="row.status === 'IN_USE'" @click="finish(row)">提前结束</el-button>
             <el-button link type="danger" v-if="row.status === 'PENDING'" @click="cancel(row)">取消</el-button>
           </template>
         </el-table-column>

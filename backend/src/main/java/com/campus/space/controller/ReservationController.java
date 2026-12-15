@@ -7,6 +7,7 @@ import com.campus.space.dto.ReservationCreateDto;
 import com.campus.space.dto.ReservationQueryDto;
 import com.campus.space.service.ReservationService;
 import com.campus.space.vo.CancelResultVo;
+import com.campus.space.vo.FinishResultVo;
 import com.campus.space.vo.PasswordVo;
 import com.campus.space.vo.ReservationVo;
 import io.swagger.v3.oas.annotations.Operation;
@@ -21,7 +22,7 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/** 学生本人预约：创建、查询、取消与查看密码（仅本人数据）。 */
+/** 学生本人预约：创建、查询、取消、查看密码与提前结束（仅本人数据）。 */
 @RestController
 @RequestMapping("/api/reservations")
 @Tag(name = "个人预约", description = "自习间预约与本人密码")
@@ -65,5 +66,11 @@ public class ReservationController {
     public Result<PasswordVo> password(@PathVariable Long id, HttpServletResponse response) {
         response.setHeader("Cache-Control", "no-store");
         return Result.ok(reservationService.password(id));
+    }
+
+    @PostMapping("/{id}/finish")
+    @Operation(summary = "提前结束使用", description = "仅使用中本人；真实结束时间与 30 分钟向上取整租放边界分别记录；重复请求不改变结果")
+    public Result<FinishResultVo> finish(@PathVariable Long id) {
+        return Result.ok(reservationService.finish(id));
     }
 }

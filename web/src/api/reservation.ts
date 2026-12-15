@@ -28,6 +28,13 @@ export interface CancelResultVo {
   cancelledAt: string | null
 }
 
+export interface FinishResultVo {
+  reservationId: string
+  status: string
+  actualEndAt: string
+  occupancyEndAt: string
+}
+
 /** 生成 16—64 个 ASCII 字符的幂等键（同一业务请求重试时复用同一个键）。 */
 export function newIdempotencyKey(): string {
   const c = globalThis.crypto as Crypto | undefined
@@ -57,3 +64,7 @@ export const cancelReservation = (id: string, reason: string, idempotencyKey: st
 
 export const getReservationPassword = (id: string) =>
   http.get<never, PasswordVo>(`/reservations/${id}/password`)
+
+/** 提前结束使用：重复调用不改变真实结束时间与释放边界。 */
+export const finishReservation = (id: string) =>
+  http.post<never, FinishResultVo>(`/reservations/${id}/finish`)
