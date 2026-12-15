@@ -1,0 +1,376 @@
+/* ==========================================================================
+   Campus Space — 全局视觉系统（参考 ITIDoorz / 现代 SaaS 管理后台风格）
+   ========================================================================== */
+
+:root {
+  --campus-bg: #f5f7fb;
+  --campus-surface: #ffffff;
+  --campus-surface-soft: #f8fafc;
+  --campus-border: #e5e9f2;
+  --campus-border-soft: #eef2f8;
+  --campus-text: #0f172a;
+  --campus-text-regular: #475569;
+  --campus-text-muted: #94a3b8;
+  --campus-primary: #5b5bd6;
+  --campus-primary-dark: #4a4ac4;
+  --campus-primary-soft: #eef0ff;
+  --campus-success: #10b981;
+  --campus-success-soft: #ecfdf5;
+  --campus-warning: #f59e0b;
+  --campus-warning-soft: #fffbeb;
+  --campus-danger: #ef4444;
+  --campus-danger-soft: #fef2f2;
+  --campus-radius: 18px;
+  --campus-radius-sm: 10px;
+  --campus-shadow: 0 12px 32px rgba(15, 23, 42, 0.06);
+  --campus-shadow-sm: 0 4px 16px rgba(15, 23, 42, 0.05);
+
+  /* Element Plus 主题变量 */
+  --el-color-primary: #5b5bd6;
+  --el-color-primary-light-3: #7d7de4;
+  --el-color-primary-light-5: #aeaeef;
+  --el-color-primary-light-7: #d3d3f7;
+  --el-color-primary-light-8: #e4e4fb;
+  --el-color-primary-light-9: #f1f1fd;
+  --el-color-primary-dark-2: #4a4ac4;
+  --el-color-success: #10b981;
+  --el-color-success-light-3: #58cfa9;
+  --el-color-success-light-5: #88dfc4;
+  --el-color-success-light-7: #bdede0;
+  --el-color-success-light-8: #d5f5ec;
+  --el-color-success-light-9: #ecfdf5;
+  --el-color-success-dark-2: #0d9668;
+  --el-color-warning: #f59e0b;
+  --el-color-warning-light-3: #f8bb54;
+  --el-color-warning-light-5: #fad285;
+  --el-color-warning-light-7: #fce8b6;
+  --el-color-warning-light-8: #fdf1cf;
+  --el-color-warning-light-9: #fffbeb;
+  --el-color-warning-dark-2: #c47e09;
+  --el-color-danger: #ef4444;
+  --el-color-danger-light-3: #f47676;
+  --el-color-danger-light-5: #f7a0a0;
+  --el-color-danger-light-7: #fac9c9;
+  --el-color-danger-light-8: #fcdada;
+  --el-color-danger-light-9: #fef2f2;
+  --el-color-danger-dark-2: #bf3636;
+  --el-text-color-primary: #0f172a;
+  --el-text-color-regular: #475569;
+  --el-text-color-secondary: #64748b;
+  --el-text-color-placeholder: #a8b3c5;
+  --el-border-color: #e5e9f2;
+  --el-border-color-light: #eef2f8;
+  --el-border-color-lighter: #f1f4f9;
+  --el-fill-color: #f1f4f9;
+  --el-fill-color-light: #f8fafc;
+  --el-fill-color-lighter: #fbfcfe;
+  --el-bg-color: #ffffff;
+  --el-bg-color-page: #f5f7fb;
+  --el-border-radius-base: 10px;
+  --el-border-radius-small: 8px;
+  --el-font-family: 'Inter', 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  --el-box-shadow-light: 0 12px 32px rgba(15, 23, 42, 0.06);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--campus-bg);
+  color: var(--campus-text);
+  font-family: var(--el-font-family);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+button,
+input {
+  font-family: inherit;
+}
+
+/* --------------------------------------------------------------------------
+   通用卡片
+   -------------------------------------------------------------------------- */
+
+.el-card {
+  border: 1px solid var(--campus-border);
+  border-radius: var(--campus-radius);
+  background: var(--campus-surface);
+  box-shadow: var(--campus-shadow-sm);
+  color: var(--campus-text);
+}
+
+.el-card.is-never-shadow {
+  box-shadow: var(--campus-shadow-sm);
+}
+
+.el-card__header {
+  padding: 20px 24px 16px;
+  border-bottom: 1px solid var(--campus-border-soft);
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--campus-text);
+}
+
+.el-card__body {
+  padding: 22px 24px;
+}
+
+/* --------------------------------------------------------------------------
+   Element Plus 基础控件
+   -------------------------------------------------------------------------- */
+
+.el-button {
+  border-radius: 10px;
+  font-weight: 600;
+}
+
+.el-button--primary:not(.is-text):not(.is-link) {
+  box-shadow: 0 10px 20px rgba(91, 91, 214, 0.18);
+}
+
+.el-button--primary:not(.is-text):not(.is-link):hover,
+.el-button--primary:not(.is-text):not(.is-link):focus {
+  box-shadow: 0 12px 24px rgba(91, 91, 214, 0.24);
+}
+
+.el-button.is-text {
+  color: var(--campus-primary);
+  font-weight: 600;
+}
+
+.el-input__wrapper,
+.el-select__wrapper,
+.el-textarea__inner {
+  border-radius: 10px;
+  background: #f8fafc;
+  box-shadow: 0 0 0 1px var(--campus-border) inset;
+  transition: background 0.18s ease, box-shadow 0.18s ease;
+}
+
+.el-input__wrapper:hover,
+.el-select__wrapper:hover,
+.el-textarea__inner:hover {
+  box-shadow: 0 0 0 1px #d3daea inset;
+}
+
+.el-input__wrapper.is-focus,
+.el-select__wrapper.is-focused,
+.el-textarea__inner:focus {
+  background: #ffffff;
+  box-shadow: 0 0 0 1px var(--campus-primary) inset, 0 0 0 3px rgba(91, 91, 214, 0.1);
+}
+
+.el-textarea__inner {
+  padding: 12px 14px;
+}
+
+.el-form-item__label {
+  font-weight: 600;
+  color: var(--campus-text-regular);
+}
+
+.el-tag {
+  border-radius: 999px;
+  font-weight: 600;
+  border-color: transparent;
+}
+
+.el-tag.el-tag--success {
+  background: var(--campus-success-soft);
+  color: #097a58;
+}
+
+.el-tag.el-tag--warning {
+  background: var(--campus-warning-soft);
+  color: #a16207;
+}
+
+.el-tag.el-tag--danger {
+  background: var(--campus-danger-soft);
+  color: #b91c1c;
+}
+
+.el-tag.el-tag--info {
+  background: #f1f5f9;
+  color: #64748b;
+}
+
+.el-table {
+  --el-table-border-color: transparent;
+  --el-table-border: transparent;
+  --el-table-row-hover-bg-color: #f8fafc;
+  --el-table-header-bg-color: transparent;
+  background: transparent;
+  color: var(--campus-text);
+}
+
+.el-table th.el-table__cell {
+  background: #f8fafc;
+  border-bottom: 1px solid var(--campus-border-soft);
+  color: #64748b;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.el-table td.el-table__cell {
+  border-bottom: 1px solid #f1f4f9;
+}
+
+.el-table--striped .el-table__body tr.el-table__row--striped td.el-table__cell {
+  background: #fafbfd;
+}
+
+.el-table__inner-wrapper::before {
+  display: none;
+}
+
+.el-table--border .el-table__cell {
+  border-right: none;
+}
+
+.el-table__empty-text {
+  color: var(--campus-text-muted);
+}
+
+.el-pagination {
+  --el-pagination-button-bg-color: #ffffff;
+}
+
+.el-pagination.is-background .el-pager li,
+.el-pagination.is-background .btn-next,
+.el-pagination.is-background .btn-prev {
+  border-radius: 8px;
+}
+
+.el-dialog {
+  border-radius: 18px;
+  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.16);
+}
+
+.el-dialog__header {
+  padding: 24px 24px 12px;
+}
+
+.el-dialog__title {
+  font-weight: 700;
+  color: var(--campus-text);
+}
+
+.el-dialog__body {
+  padding: 16px 24px 20px;
+}
+
+.el-dialog__footer {
+  padding: 0 24px 24px;
+}
+
+.el-message-box {
+  border-radius: 18px;
+  border: 1px solid var(--campus-border);
+  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.16);
+}
+
+.el-alert {
+  border-radius: 12px;
+}
+
+.el-alert--info.is-light {
+  background: #f4f6ff;
+}
+
+.el-descriptions {
+  --el-descriptions-item-bordered-label-background: #f8fafc;
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.el-descriptions__label {
+  color: #64748b;
+  font-weight: 600;
+}
+
+.el-collapse {
+  border: none;
+}
+
+.el-collapse-item__header {
+  color: var(--campus-text);
+  font-weight: 600;
+}
+
+.el-empty__description p {
+  color: var(--campus-text-muted);
+}
+
+/* --------------------------------------------------------------------------
+   常用布局辅助
+   -------------------------------------------------------------------------- */
+
+.page-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+
+.pagination {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 16px;
+}
+
+.block {
+  margin-bottom: 16px;
+}
+
+.surface-muted {
+  background: var(--campus-surface-soft);
+}
+
+.text-muted {
+  color: var(--campus-text-muted);
+}
+
+.card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+/* 滚动条 */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #d7deea;
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}

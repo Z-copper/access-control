@@ -70,6 +70,15 @@ async function loadRooms() {
   try {
     const data = await listRooms({ page: 1, pageSize: 100, roomType: roomType.value || undefined })
     rooms.value = data.rows
+    const current = selected.value
+    const stillExists = current && data.rows.some((room) => room.id === current.id)
+    if (!stillExists) {
+      selected.value = data.rows[0] ?? null
+      schedule.value = null
+      if (selected.value) {
+        await loadSchedule()
+      }
+    }
   } catch (error) {
     ElMessage.error(errorText(error))
   } finally {

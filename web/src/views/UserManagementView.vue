@@ -25,6 +25,12 @@ const buildings = ref<BuildingItem[]>([])
 
 const createVisible = ref(false)
 const createLoading = ref(false)
+const roleLabels: Record<string, string> = {
+  SYSTEM_ADMIN: '系统管理员',
+  ROOM_ADMIN: '房间管理员',
+  STUDENT: '学生'
+}
+const roleLabel = (role: string) => roleLabels[role] ?? role
 const createForm = reactive({
   username: '',
   displayName: '',
@@ -235,7 +241,7 @@ onMounted(async () => {
         </el-table-column>
         <el-table-column label="角色" min-width="180">
           <template #default="{ row }">
-            <el-tag v-for="role in row.roles" :key="role" size="small" class="tag">{{ role }}</el-tag>
+            <el-tag v-for="role in row.roles" :key="role" size="small" class="tag">{{ roleLabel(role) }}</el-tag>
           </template>
         </el-table-column>
         <el-table-column label="状态" width="100">
