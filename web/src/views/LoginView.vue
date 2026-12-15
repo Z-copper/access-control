@@ -23,7 +23,7 @@ async function submit() {
   try {
     await login(form.username.trim(), form.password)
     ElMessage.success('登录成功')
-    const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : '/home'
+    const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : '/rooms'
     await router.replace(redirect)
   } catch (error) {
     if (error instanceof ApiError) {
