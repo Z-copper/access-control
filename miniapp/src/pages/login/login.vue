@@ -5,6 +5,8 @@
       <!-- #ifndef H5 -->
       <view class="hint">使用微信登录；首次登录需要绑定学号/用户名与密码。</view>
       <button class="btn" type="primary" :loading="loading" @click="wxLogin">微信一键登录</button>
+      <view v-if="loginPhase || !loginError" class="hint">{{ loginPhase || '点击后将在此显示登录进度。' }}</view>
+      <view v-if="loginError" class="login-error">{{ loginError }}</view>
       <view v-if="bindingRequired" class="bind">
         <view class="sub-title">绑定学生账号</view>
         <input class="input" v-model="username" placeholder="学号 / 用户名" />
@@ -31,6 +33,8 @@ import { getToken, setSession } from '@/common/session'
 import { errorText } from '@/common/util'
 
 const loading = ref(false)
+const loginError = ref('')
+const loginPhase = ref('')
 const bindingRequired = ref(false)
 const bindingTicket = ref('')
 const username = ref('')
@@ -41,7 +45,9 @@ const debugPassword = ref('123456')
 // #endif
 
 function toastError(error) {
-  uni.showToast({ title: errorText(error).slice(0, 60), icon: 'none', duration: 2500 })
+  const message = error?.message || error?.errMsg || errorText(error)
+  loginError.value = message
+  uni.showToast({ title: message.slice(0, 60), icon: 'none', duration: 2500 })
 }
 
 async function finishLogin(token) {
@@ -56,14 +62,23 @@ async function finishLogin(token) {
 
 // #ifndef H5
 async function wxLogin() {
+  if (loading.value) return
   loading.value = true
+  loginError.value = ''
+  loginPhase.value = '正在获取微信登录凭证…'
   try {
     const loginResult = await new Promise((resolve, reject) => {
-      uni.login({ provider: 'weixin', success: resolve, fail: reject })
+      const timer = setTimeout(() => reject({ message: '获取微信登录凭证超时，请检查开发者工具的微信登录状态和网络后重试。' }), 12000)
+      uni.login({
+        provider: 'weixin',
+        success: result => { clearTimeout(timer); resolve(result) },
+        fail: error => { clearTimeout(timer); reject(error) }
+      })
     })
     if (!loginResult || !loginResult.code) {
       throw { message: '未获取到微信登录 code，请重试' }
     }
+    loginPhase.value = '正在连接登录服务…'
     const data = await request({ url: '/auth/wx-login', method: 'POST', data: { code: loginResult.code } })
     if (data.bindingRequired) {
       bindingRequired.value = true
@@ -75,6 +90,7 @@ async function wxLogin() {
     toastError(error)
   } finally {
     loading.value = false
+    loginPhase.value = ''
   }
 }
 
@@ -84,6 +100,7 @@ async function bind() {
     return
   }
   loading.value = true
+  loginError.value = ''
   try {
     const data = await request({
       url: '/auth/wx-bind', method: 'POST',
@@ -105,6 +122,7 @@ async function debugLogin() {
     return
   }
   loading.value = true
+  loginError.value = ''
   try {
     const data = await request({
       url: '/auth/login', method: 'POST',
@@ -159,5 +177,11 @@ onShow(() => {
   font-size: 24rpx;
   color: #909399;
   margin-top: 12rpx;
+}
+.login-error {
+  margin-top: 16rpx;
+  color: #c62828;
+  font-size: 25rpx;
+  line-height: 1.5;
 }
 </style>
