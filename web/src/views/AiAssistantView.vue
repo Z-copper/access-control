@@ -30,11 +30,14 @@ function errorText(error: unknown): string {
 const chatForm = reactive({ message: '', intent: '' })
 const chatLoading = ref(false)
 const chatResult = ref<AiAnswerVo | null>(null)
+const chatError = ref<string | null>(null)
 const itemsText = computed(() => (chatResult.value ? JSON.stringify(chatResult.value.items, null, 2) : ''))
 
 async function sendChat() {
+  chatResult.value = null
+  chatError.value = null
   if (!chatForm.message.trim()) {
-    ElMessage.warning('请输入问题')
+    chatError.value = '请输入问题'
     return
   }
   chatLoading.value = true
@@ -43,7 +46,7 @@ async function sendChat() {
       message: chatForm.message.trim(), intent: chatForm.intent || undefined, page: 1, pageSize: 10
     })
   } catch (error) {
-    ElMessage.error(errorText(error))
+    chatError.value = errorText(error)
   } finally {
     chatLoading.value = false
   }
@@ -53,6 +56,7 @@ async function sendChat() {
 const draftForm = reactive({ message: '', roomType: '', startAt: '', endAt: '' })
 const draftLoading = ref(false)
 const draftResult = ref<AiDraftVo | null>(null)
+const draftError = ref<string | null>(null)
 const confirmForm = reactive({
   roomId: '', startAt: '', endAt: '', groupName: '', eventName: '', expectedPeople: 2
 })
@@ -69,12 +73,18 @@ function toInputTime(value: string | null | undefined): string {
 }
 
 async function generateDraft() {
+  if (draftLoading.value || confirmLoading.value) {
+    return
+  }
+  draftResult.value = null
+  confirmResult.value = null
+  confirmKey.value = ''
+  draftError.value = null
   if (!draftForm.message.trim()) {
-    ElMessage.warning('请描述预约需求')
+    draftError.value = '请描述预约需求'
     return
   }
   draftLoading.value = true
-  confirmResult.value = null
   try {
     const result = await createAiDraft({
       message: draftForm.message.trim(),
@@ -97,13 +107,16 @@ async function generateDraft() {
     confirmKey.value = newIdempotencyKey()
     ElMessage.success('草稿已生成（10 分钟内有效），请确认房间与时间后提交')
   } catch (error) {
-    ElMessage.error(errorText(error))
+    draftError.value = errorText(error)
   } finally {
     draftLoading.value = false
   }
 }
 
 async function submitDraft() {
+  if (draftLoading.value || confirmLoading.value) {
+    return
+  }
   if (!draftResult.value?.draftId) {
     return
   }
@@ -160,10 +173,13 @@ async function submitDraft() {
           <el-button type="primary" class="send-btn" :loading="chatLoading" @click="sendChat">发送</el-button>
         </el-form-item>
       </el-form>
+      <el-alert v-if="chatError" :title="chatError" type="error" :closable="false" show-icon />
       <div v-if="chatResult" class="result">
         <el-tag size="small">{{ SOURCE_LABEL[chatResult.source] || chatResult.source }}</el-tag>
         <el-tag size="small" type="info" class="meta-tag">查询时间：{{ chatResult.queriedAt.slice(0, 19).replace('T', ' ') }}</el-tag>
         <el-tag v-if="chatResult.degraded" size="small" type="warning" class="meta-tag">AI 降级：以下为系统查询结果</el-tag>
+        <el-alert v-if="chatResult.source !== 'RULES'" type="info" :closable="false" show-icon class="result-page-note"
+          title="这里只展示第一页，最多 10 条；完整记录和状态请以对应的列表页面为准。" />
         <div class="answer">{{ chatResult.answer }}</div>
         <el-collapse class="items">
           <el-collapse-item :title="`查询条目（${chatResult.items.length} 条）`">
@@ -196,10 +212,11 @@ async function submitDraft() {
             placeholder="可留空由 AI 解析" />
         </el-form-item>
         <el-form-item>
-          <el-button type="primary" :loading="draftLoading" @click="generateDraft">生成草稿</el-button>
+          <el-button type="primary" :loading="draftLoading" :disabled="confirmLoading" @click="generateDraft">生成草稿</el-button>
         </el-form-item>
       </el-form>
 
+      <el-alert v-if="draftError" :title="draftError" type="error" :closable="false" show-icon />
       <div v-if="draftResult" class="result">
         <el-tag size="small" :type="draftResult.status === 'PENDING' ? 'success' : 'warning'">
           {{ STATUS_LABEL[draftResult.status] || draftResult.status }}
@@ -266,6 +283,7 @@ async function submitDraft() {
 .meta-tag { margin-left: 8px; }
 .tip { margin-left: 8px; }
 .result { margin-top: 12px; }
+.result-page-note { margin-top: 10px; }
 .answer { margin-top: 10px; white-space: pre-wrap; line-height: 1.7; color: #303133; }
 .items { margin-top: 10px; }
 .json { margin: 0; font-size: 12px; line-height: 1.5; white-space: pre-wrap; word-break: break-all; }

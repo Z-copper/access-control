@@ -12,7 +12,6 @@ import com.campus.space.mapper.ReservationMapper;
 import com.campus.space.mapper.ReservationReviewMapper;
 import com.campus.space.mapper.RoomMapper;
 import com.campus.space.mapper.SysUserMapper;
-import com.campus.space.mapper.ViolationRecordMapper;
 import com.campus.space.pojo.AccessRequest;
 import com.campus.space.pojo.AiReservationDraft;
 import com.campus.space.pojo.DoorLock;
@@ -44,7 +43,6 @@ public class ReservationMaintenanceJob {
     private final DoorLockMapper doorLockMapper;
     private final LockIncidentQueryMapper incidentMapper;
     private final ReservationReviewMapper reviewMapper;
-    private final ViolationRecordMapper violationMapper;
     private final RoomMapper roomMapper;
     private final SysUserMapper userMapper;
     private final GroupApplicationMapper groupApplicationMapper;
@@ -58,7 +56,6 @@ public class ReservationMaintenanceJob {
                                      DoorLockMapper doorLockMapper,
                                      LockIncidentQueryMapper incidentMapper,
                                      ReservationReviewMapper reviewMapper,
-                                     ViolationRecordMapper violationMapper,
                                      RoomMapper roomMapper, SysUserMapper userMapper,
                                      GroupApplicationMapper groupApplicationMapper,
                                      AiReservationDraftMapper aiDraftMapper,
@@ -70,7 +67,6 @@ public class ReservationMaintenanceJob {
         this.doorLockMapper = doorLockMapper;
         this.incidentMapper = incidentMapper;
         this.reviewMapper = reviewMapper;
-        this.violationMapper = violationMapper;
         this.roomMapper = roomMapper;
         this.userMapper = userMapper;
         this.groupApplicationMapper = groupApplicationMapper;
@@ -97,6 +93,10 @@ public class ReservationMaintenanceJob {
         LocalDateTime now = LocalDateTime.now();
         int expired = accessRequestMapper.update(null, new UpdateWrapper<AccessRequest>()
                 .eq("status", "PENDING").le("expires_at", now)
+                // 及时受理的回执需先处理，不能被过期任务抢先撤销。
+                .notExists("SELECT 1 FROM access_receipt_inbox i "
+                        + "WHERE i.access_request_id = access_request.id "
+                        + "AND i.processing_status = 'RECEIVED' AND i.admitted_at < access_request.expires_at")
                 .set("status", "EXPIRED").set("completed_at", now));
         if (expired > 0) {
             log.info("过期验证请求 {} 条", expired);
@@ -141,32 +141,20 @@ public class ReservationMaintenanceJob {
                 .eq("room_id", reservation.getRoomId()));
         boolean fault = lock == null || !"NORMAL".equals(lock.getStatus())
                 || incidentMapper.countOpenByRoom(reservation.getRoomId()) > 0;
-        if (fault) {
-            int updated = reservationMapper.update(null, new UpdateWrapper<Reservation>()
-                    .eq("id", reservationId).eq("status", "PENDING").set("status", "REVIEW"));
-            if (updated > 0) {
-                try {
-                    reviewMapper.insertOpen(reservationId, "LOCK_FAULT");
-                } catch (DuplicateKeyException ignored) {
-                    // 已有未关闭复核
-                }
-                revokePendingRequests(reservationId, now);
-                log.info("未到场判定因门锁状态不确定转人工核实: reservationId={}", reservationId);
-            }
-            return;
-        }
+        // 故障恢复和回执完整性水位尚未验证，不能自动认定未到场。
+        String reviewReason = fault ? "LOCK_FAULT" : "RECEIPT_UNCERTAIN";
         int updated = reservationMapper.update(null, new UpdateWrapper<Reservation>()
-                .eq("id", reservationId).eq("status", "PENDING").set("status", "NO_SHOW"));
+                .eq("id", reservationId).eq("status", "PENDING").set("status", "REVIEW"));
         if (updated == 0) {
             return;
         }
         revokePendingRequests(reservationId, now);
         try {
-            violationMapper.insert(reservationId, reservation.getUserId(), "NO_SHOW", now);
+            reviewMapper.insertOpen(reservationId, reviewReason);
         } catch (DuplicateKeyException ignored) {
-            // 违约记录已存在（幂等）
+            // 已有未关闭复核。
         }
-        log.info("未到场判定完成: reservationId={}", reservationId);
+        log.info("未签到预约转人工核实: reservationId={}, reason={}", reservationId, reviewReason);
     }
 
     private void handleExpiry(Long reservationId, LocalDateTime now) {

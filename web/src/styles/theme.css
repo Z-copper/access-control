@@ -243,6 +243,17 @@ input {
   border-right: none;
 }
 
+@media (max-width: 767px) {
+  .el-table .el-table__header .el-table__cell.el-table-fixed-column--right,
+  .el-table .el-table__body .el-table__cell.el-table-fixed-column--right {
+    position: static !important;
+  }
+
+  .el-table .el-table__body-wrapper .el-scrollbar__bar.is-horizontal {
+    opacity: 1;
+  }
+}
+
 .el-table__empty-text {
   color: var(--campus-text-muted);
 }

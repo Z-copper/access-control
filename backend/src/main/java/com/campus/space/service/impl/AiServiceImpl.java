@@ -46,6 +46,7 @@ import com.campus.space.vo.AiConfirmVo;
 import com.campus.space.vo.AiDraftVo;
 import com.campus.space.vo.GroupApplicationVo;
 import com.campus.space.vo.ReservationVo;
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -83,7 +84,8 @@ public class AiServiceImpl implements AiService {
     private static final String SYSTEM_CLASSIFY = "你是意图分类器。根据用户问题只返回 JSON：{\"intent\":\"RULES\"|\"MY_RESERVATIONS\"|\"MY_VIOLATIONS\"}。"
             + "规则、开放时间、休息时间、预约次数与时长 -> RULES；查询本人预约记录 -> MY_RESERVATIONS；查询本人违约记录 -> MY_VIOLATIONS。不要输出其他内容。";
     private static final String SYSTEM_ANSWER = "你是校园空间预约系统的只读咨询助手。只能依据给定的系统查询数据回答；不得编造；"
-            + "不得查询或透露他人数据；不得给出开门密码、设备凭证、密钥或令牌；数据为空时明确说明暂无记录；"
+            + "不得查询或透露他人数据；不得给出开门密码、设备凭证、密钥或令牌；分页数据为空只能说明当前页无记录；"
+            + "分页数据仅代表当前页，不得据此断言总数或其他页面没有记录；预约PENDING表示待使用、IN_USE表示使用中；"
             + "问题涉及他人数据时说明无权查询。回答简洁中文。";
     private static final String SYSTEM_PARSE = "你是校园空间预约的结构化解析器。根据用户描述提取 roomType（STUDY 或 ACTIVITY）、"
             + "startAt、endAt（ISO 8601 带 +08:00，例如 2026-12-16T10:00:00+08:00）。无法确定的字段输出 null。"
@@ -156,15 +158,17 @@ public class AiServiceImpl implements AiService {
         String contextJson;
         try {
             contextJson = objectMapper.writeValueAsString(items);
-        } catch (Exception ex) {
-            contextJson = "[]";
+        } catch (JsonProcessingException ex) {
+            throw new BusinessException(ErrorCode.DEPENDENCY_UNAVAILABLE, "咨询数据处理失败，请稍后重试");
         }
+        String pageContext = "RULES".equals(intent) ? "" : "\n查询范围：仅第 " + page + " 页，每页最多 " + pageSize
+                + " 条；不得将本页数量当作全部数量或断言其他日期没有记录。";
         String answer;
         boolean degraded = false;
         try {
             answer = deepSeekClient.complete(SYSTEM_ANSWER, "用户问题：" + dto.getMessage()
                     + "\n系统查询数据（仅当前登录学生的授权只读数据，JSON）：\n" + contextJson
-                    + "\n请依据以上数据回答；如数据为空请明确说明暂无记录。");
+                    + pageContext + "\n请依据以上数据回答；分页数据为空时只说明当前页没有记录。");
             if (answer == null || answer.isBlank()) {
                 throw new BusinessException(ErrorCode.DEPENDENCY_UNAVAILABLE, "AI 返回为空");
             }
@@ -287,15 +291,15 @@ public class AiServiceImpl implements AiService {
         String head = "AI 服务暂不可用，以下为系统只读查询结果（降级显示）：";
         if ("MY_RESERVATIONS".equals(intent)) {
             if (items.isEmpty()) {
-                return head + "查询成功，当前没有本人预约记录。";
+                return head + "查询成功，当前页没有本人预约记录。";
             }
-            return head + "共返回 " + items.size() + " 条本人预约，明细见 items（仅本人数据）。";
+            return head + "本页返回 " + items.size() + " 条本人预约，明细见 items（仅本人数据）。";
         }
         if ("MY_VIOLATIONS".equals(intent)) {
             if (items.isEmpty()) {
-                return head + "查询成功，当前没有本人违约记录。";
+                return head + "查询成功，当前页没有本人违约记录。";
             }
-            return head + "共返回 " + items.size() + " 条本人违约记录，明细见 items（仅本人数据）。";
+            return head + "本页返回 " + items.size() + " 条本人违约记录，明细见 items（仅本人数据）。";
         }
         return head + "已返回当前自习间、活动室的预约规则与校园休息时间，明细见 items。";
     }

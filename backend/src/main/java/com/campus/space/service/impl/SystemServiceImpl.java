@@ -145,8 +145,8 @@ public class SystemServiceImpl implements SystemService {
             rules.add(rule);
         }
         vo.setRoomTypes(rules);
-        vo.setPendingNote("自习间按使用自然日计数并支持取消返还；活动室计数日期与返还条件的最终口径仍待确认，"
-                + "本接口只返回配置值，不代表校验已实现。");
+        vo.setPendingNote("自习间和活动室均按使用自然日计数；自习间成功取消后返还次数，"
+                + "活动室驳回、撤回或成功取消后返还次数。");
         vo.setQueriedAt(LocalDateTime.now());
         return vo;
     }

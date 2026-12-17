@@ -108,14 +108,20 @@ public class AccessServiceImpl implements AccessService {
         byte[] fingerprint = fingerprint(device.getId(), requestId, dto.getPassword());
         AccessRequest existing = accessRequestMapper.selectByDeviceRequest(device.getId(), requestId);
         if (existing != null) {
-            return replayVerification(existing, fingerprint, requestId);
+            return replayVerification(existing, fingerprint, requestId, dto.getPassword());
         }
-        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime now = LocalDateTime.now().truncatedTo(java.time.temporal.ChronoUnit.MILLIS);
         Room lockedRoom = roomMapper.selectByIdForUpdate(room.getId());
         if (lockedRoom == null) {
             throw new BusinessException(ErrorCode.FORBIDDEN, "房间不存在");
         }
         DoorLock lockedDevice = doorLockMapper.selectByIdForUpdate(device.getId());
+
+        // 并发请求等待房间锁后必须当前读，避免可重复读快照看不到已提交的同编号请求。
+        existing = accessRequestMapper.selectByDeviceRequestForUpdate(device.getId(), requestId);
+        if (existing != null) {
+            return replayVerification(existing, fingerprint, requestId, dto.getPassword());
+        }
 
         CampusOperatingPolicy policy = policyMapper.selectOne(
                 new QueryWrapper<CampusOperatingPolicy>().eq("id", 1));
@@ -201,7 +207,7 @@ public class AccessServiceImpl implements AccessService {
         } catch (DuplicateKeyException ex) {
             AccessRequest clash = accessRequestMapper.selectByDeviceRequest(lockedDevice.getId(), requestId);
             if (clash != null) {
-                return replayVerification(clash, fingerprint, requestId);
+                return replayVerification(clash, fingerprint, requestId, dto.getPassword());
             }
             throw ex;
         }
@@ -263,12 +269,37 @@ public class AccessServiceImpl implements AccessService {
         return !time.isBefore(policy.getRestStart()) || time.isBefore(policy.getRestEnd());
     }
 
-    private UnlockVerificationVo replayVerification(AccessRequest existing, byte[] fingerprint, String requestId) {
+    private UnlockVerificationVo replayVerification(AccessRequest existing, byte[] fingerprint, String requestId,
+                                                     String password) {
         if (existing.getFingerprintKeyVersion() == null || existing.getRequestFingerprint() == null
                 || !Arrays.equals(existing.getRequestFingerprint(), fingerprint)) {
             throw new BusinessException(ErrorCode.CONFLICT, "同一请求编号的验证内容不一致");
         }
-        boolean allowed = "PENDING".equals(existing.getStatus()) || "SUCCEEDED".equals(existing.getStatus());
+        // 重试只能复用尚未消费的授权，不能延长原回执期限或绕过当前状态。
+        if (!"PENDING".equals(existing.getStatus()) || existing.getReservationId() == null) {
+            return new UnlockVerificationVo(requestId, false, null);
+        }
+        Room room = roomMapper.selectByIdForUpdate(existing.getRoomId());
+        DoorLock device = doorLockMapper.selectByIdForUpdate(existing.getDeviceId());
+        Reservation snapshot = reservationMapper.selectById(existing.getReservationId());
+        Reservation reservation = snapshot == null ? null : lockedUserAndReservation(snapshot);
+        AccessRequest current = accessRequestMapper.selectByIdForUpdate(existing.getId());
+        LocalDateTime now = LocalDateTime.now();
+        CampusOperatingPolicy policy = policyMapper.selectOne(new QueryWrapper<CampusOperatingPolicy>().eq("id", 1));
+        Building building = room == null ? null : buildingMapper.selectById(room.getBuildingId());
+        boolean allowed = current != null && "PENDING".equals(current.getStatus())
+                && current.getExpiresAt() != null && now.isBefore(current.getExpiresAt())
+                && room != null && "OPEN".equals(room.getStatus())
+                && building != null && "ENABLED".equals(building.getStatus())
+                && device != null && "NORMAL".equals(device.getStatus())
+                && room.getId().equals(device.getRoomId())
+                && (device.getLockedUntil() == null || !device.getLockedUntil().isAfter(now))
+                && policy != null && policy.getRestStart() != null && policy.getRestEnd() != null
+                && !isRestNow(now, policy) && reservation != null && inPasswordWindow(reservation, now)
+                && passwordDeriver.derive(reservation.getId(), reservation.getPasswordVersion() == null
+                        ? 0 : reservation.getPasswordVersion()).equals(password)
+                && reservationMapper.countPreviousOccupied(room.getId(), reservation.getId(),
+                        reservation.getStartAt(), now) == 0;
         return new UnlockVerificationVo(requestId, allowed, allowed ? existing.getExpiresAt() : null);
     }
 
@@ -289,7 +320,7 @@ public class AccessServiceImpl implements AccessService {
         } catch (DuplicateKeyException ex) {
             AccessRequest clash = accessRequestMapper.selectByDeviceRequest(device.getId(), requestId);
             if (clash != null) {
-                return replayVerification(clash, fingerprint, requestId);
+                return replayVerification(clash, fingerprint, requestId, null);
             }
             throw ex;
         }

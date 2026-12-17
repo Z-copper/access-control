@@ -6,6 +6,7 @@ import com.campus.space.mapper.AccessEventMapper;
 import com.campus.space.mapper.AccessReceiptInboxMapper;
 import com.campus.space.mapper.AccessRequestMapper;
 import com.campus.space.mapper.ReservationMapper;
+import com.campus.space.mapper.ReservationReviewMapper;
 import com.campus.space.mapper.RoomMapper;
 import com.campus.space.mapper.SysUserMapper;
 import com.campus.space.pojo.AccessEvent;
@@ -34,6 +35,7 @@ public class ReceiptProcessorService {
     private final AccessRequestMapper accessRequestMapper;
     private final AccessEventMapper accessEventMapper;
     private final ReservationMapper reservationMapper;
+    private final ReservationReviewMapper reviewMapper;
     private final RoomMapper roomMapper;
     private final SysUserMapper userMapper;
 
@@ -41,11 +43,13 @@ public class ReceiptProcessorService {
                                    AccessRequestMapper accessRequestMapper,
                                    AccessEventMapper accessEventMapper,
                                    ReservationMapper reservationMapper,
-                                   RoomMapper roomMapper, SysUserMapper userMapper) {
+                                   RoomMapper roomMapper, SysUserMapper userMapper,
+                                   ReservationReviewMapper reviewMapper) {
         this.inboxMapper = inboxMapper;
         this.accessRequestMapper = accessRequestMapper;
         this.accessEventMapper = accessEventMapper;
         this.reservationMapper = reservationMapper;
+        this.reviewMapper = reviewMapper;
         this.roomMapper = roomMapper;
         this.userMapper = userMapper;
     }
@@ -86,6 +90,22 @@ public class ReceiptProcessorService {
             recordEvent(request.getId(), request.getStatus(), admittedAt, "RECEIPT_LATE");
             markInbox(inbox.getId(), "REJECTED", "REQUEST_" + request.getStatus());
             return request.getStatus();
+        }
+        if (admittedAt.isBefore(request.getVerificationAt())) {
+            // 时间倒退时不能凭异常回执签到，也不能直接判定学生违约。
+            if (reservation != null && "PENDING".equals(reservation.getStatus())) {
+                reservationMapper.update(null, new UpdateWrapper<Reservation>()
+                        .eq("id", reservation.getId()).eq("status", "PENDING").set("status", "REVIEW"));
+                try {
+                    reviewMapper.insertOpen(reservation.getId(), "RECEIPT_UNCERTAIN");
+                } catch (DuplicateKeyException ignored) {
+                    // 已存在待处理复核。
+                }
+            }
+            finishRequest(request.getId(), "REVIEW", admittedAt, now);
+            recordEvent(request.getId(), "REVIEW", admittedAt, "RECEIPT_BEFORE_VERIFICATION");
+            markInbox(inbox.getId(), "REVIEW", "RECEIPT_BEFORE_VERIFICATION");
+            return "REVIEW";
         }
         boolean withinValidity = request.getExpiresAt() != null && admittedAt.isBefore(request.getExpiresAt());
         if (!withinValidity) {
